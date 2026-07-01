@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ShopWave — Simple E-commerce Store</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --surface: #ffffff;
+    --ink: #1b2430;
+    --ink-soft: #5c6470;
+    --line: #e7e1d8;
+    --accent: #ff6b4a;
+    --accent-dark: #e2532f;
+    --success: #2f8f5b;
+    --danger: #d94f4f;
+    --radius: 10px;
+    --shadow: 0 2px 10px rgba(27,36,48,0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Inter, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+  a { text-decoration: none; color: inherit; cursor: pointer; }
+  .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .nav-row { display:flex; align-items:center; justify-content:space-between; padding:16px 0; flex-wrap: wrap; gap: 10px;}
+  .brand { font-size:22px; font-weight:700; }
+  .brand span { color: var(--accent); }
+  .nav-links { display:flex; align-items:center; gap:18px; font-size:14px; font-weight:500; flex-wrap: wrap;}
+  .nav-links a:hover { color: var(--accent); }
+  .cart-badge { background: var(--accent); color:white; border-radius:999px; font-size:11px; padding:1px 7px; margin-left:4px; }
+
+  main { padding: 32px 0 64px; }
+  .hero h1 { font-size: 30px; margin: 0 0 6px; }
+  .hero p { color: var(--ink-soft); margin: 0 0 24px; }
+
+  .filters { display:flex; gap:10px; margin-bottom:26px; flex-wrap:wrap; }
+  .filters input, .filters select {
+    padding: 9px 12px; border:1px solid var(--line); border-radius: var(--radius);
+    font-size:14px; background: var(--surface);
+  }
+  .filters input { flex:1; min-width:180px; }
+
+  .product-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:20px; }
+  .product-card {
+    background: var(--surface); border:1px solid var(--line); border-radius: var(--radius);
+    overflow:hidden; display:flex; flex-direction:column; transition: box-shadow .15s, transform .15s;
+  }
+  .product-card:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
+  .product-card img { width:100%; aspect-ratio:4/3; object-fit:cover; background:#f0ece4; }
+  .product-card-body { padding:14px 16px 16px; display:flex; flex-direction:column; gap:6px; flex:1; }
+  .product-card-body h3 { font-size:15px; margin:0; }
+  .category-tag { font-size:11px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; }
+  .price { font-size:17px; font-weight:700; margin-top:auto; }
+  .stock-low { color: var(--danger); font-size:12px; }
+
+  .btn {
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    border:none; border-radius: var(--radius); padding:10px 18px; font-weight:600; font-size:14px;
+    cursor:pointer; transition: background .15s, transform .1s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color:white; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-outline { background:transparent; border:1px solid var(--line); color:var(--ink); }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-danger { background: var(--danger); color:white; }
+  .btn-block { width:100%; }
+  .btn:disabled { opacity:.5; cursor:not-allowed; }
+
+  .field { margin-bottom:16px; }
+  .field label { display:block; font-size:13px; font-weight:600; margin-bottom:6px; color:var(--ink-soft); }
+  .field input, .field textarea {
+    width:100%; padding:10px 12px; border:1px solid var(--line); border-radius: var(--radius);
+    font-size:14px; background: var(--surface); color: var(--ink);
+  }
+  .field input:focus, .field textarea:focus { outline:2px solid var(--accent); outline-offset:1px; border-color: var(--accent); }
+
+  .alert { padding:12px 16px; border-radius: var(--radius); font-size:14px; margin-bottom:16px; }
+  .alert-error { background:#fdecec; color:var(--danger); border:1px solid #f6c6c6; }
+  .alert-success { background:#eaf7ef; color:var(--success); border:1px solid #c7e9d3; }
+
+  .empty-state { text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .empty-state a { color: var(--accent); font-weight:600; }
+
+  footer { border-top:1px solid var(--line); padding:24px 0; text-align:center; color:var(--ink-soft); font-size:13px; }
+
+  /* Modal */
+  .modal-overlay {
+    display:none; position:fixed; inset:0; background:rgba(27,36,48,.5);
+    align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal-overlay.open { display:flex; }
+  .modal {
+    background: var(--surface); border-radius: var(--radius); max-width:480px; width:100%;
+    max-height: 88vh; overflow-y:auto; padding:28px; position:relative;
+  }
+  .modal-close { position:absolute; top:14px; right:16px; background:none; border:none; font-size:20px; cursor:pointer; color:var(--ink-soft); }
+  .modal h2 { margin-top:0; font-size:20px; }
+
+  /* Product detail modal specifics */
+  .pd-img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius: var(--radius); background:#f0ece4; margin-bottom:14px; }
+  .pd-price { font-size:22px; font-weight:700; margin:10px 0; }
+  .pd-desc { color:var(--ink-soft); margin-bottom:16px; font-size:14px; }
+  .qty-row { display:flex; align-items:center; gap:10px; margin-bottom:16px; }
+  .qty-row input { width:70px; padding:8px; border:1px solid var(--line); border-radius: var(--radius); text-align:center; }
+
+  /* Cart page */
+  .cart-item { display:flex; align-items:center; gap:14px; padding:14px 0; border-bottom:1px solid var(--line); flex-wrap: wrap;}
+  .cart-item img { width:60px; height:60px; object-fit:cover; border-radius:8px; background:#f0ece4; }
+  .cart-item .info { flex:1; min-width: 120px; }
+  .cart-item .info h4 { margin:0 0 4px; font-size:14px; }
+  .cart-item .unit-price { color:var(--ink-soft); font-size:12px; }
+  .qty-controls { display:flex; align-items:center; gap:8px; }
+  .qty-controls button { width:26px; height:26px; border-radius:6px; border:1px solid var(--line); background:var(--surface); cursor:pointer; }
+  .line-total { width:70px; text-align:right; font-weight:600; font-size:14px; }
+  .remove-btn { color:var(--danger); font-size:12px; background:none; border:none; cursor:pointer; }
+
+  .cart-summary { background: var(--surface); border:1px solid var(--line); border-radius: var(--radius); padding:20px; margin-top:20px; }
+  .cart-summary .row { display:flex; justify-content:space-between; margin-bottom:8px; font-size:14px; }
+  .cart-summary .total-row { font-size:18px; font-weight:700; margin-top:10px; }
+
+  /* Orders */
+  .order-card { background: var(--surface); border:1px solid var(--line); border-radius: var(--radius); padding:16px 18px; margin-bottom:14px; }
+  .order-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap: wrap; gap: 6px;}
+  .status-tag { font-size:11px; font-weight:600; padding:3px 10px; border-radius:999px; background:#fff3e6; color:#b5691a; text-transform:capitalize; }
+  .item-line { display:flex; justify-content:space-between; font-size:13px; color:var(--ink-soft); padding:3px 0; }
+
+  .section-title { font-size:20px; margin-bottom:16px; }
+  .view { display:none; }
+  .view.active { display:block; }
+
+  .auth-switch { font-size:14px; color:var(--ink-soft); margin-top:14px; text-align:center; }
+  .auth-switch a { color: var(--accent); font-weight:600; }
+
+  @media (max-width: 480px){
+    .nav-links { font-size: 13px; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container nav-row">
+    <a class="brand" onclick="showView('home')">Shop<span>Wave</span></a>
+    <nav class="nav-links" id="nav-links"></nav>
+  </div>
+</header>
+
+<main>
+  <div class="container">
+    <div id="global-alert"></div>
+
+    <!-- HOME / PRODUCT LIST -->
+    <section id="view-home" class="view active">
+      <div class="hero">
+        <h1>Everyday essentials, thoughtfully picked</h1>
+        <p>Browse the catalog below and add anything you like to your cart.</p>
+      </div>
+      <div class="filters">
+        <input type="text" id="search-input" placeholder="Search products…" oninput="renderProducts()" />
+        <select id="category-select" onchange="renderProducts()">
+          <option value="">All categories</option>
+        </select>
+      </div>
+      <div class="product-grid" id="product-grid"></div>
+    </section>
+
+    <!-- CART -->
+    <section id="view-cart" class="view">
+      <h2 class="section-title">Your cart</h2>
+      <div id="cart-mount"></div>
+      <div id="checkout-mount" style="display:none;">
+        <div class="cart-summary">
+          <div class="row"><span>Subtotal</span><span id="subtotal">$0.00</span></div>
+          <div class="row total-row"><span>Total</span><span id="total">$0.00</span></div>
+        </div>
+        <div class="field" style="margin-top:18px;">
+          <label for="address">Shipping address</label>
+          <textarea id="address" rows="3" placeholder="Street, city, postal code, country"></textarea>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="checkout()">Place order</button>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="view-orders" class="view">
+      <h2 class="section-title">My orders</h2>
+      <div id="orders-mount"></div>
+    </section>
+
+    <!-- LOGIN -->
+    <section id="view-login" class="view">
+      <div style="max-width:400px;margin:20px auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:30px;box-shadow:var(--shadow);">
+        <h2 style="margin-top:0;">Welcome back</h2>
+        <div id="login-alert"></div>
+        <div class="field"><label>Email</label><input type="email" id="login-email" /></div>
+        <div class="field"><label>Password</label><input type="password" id="login-password" /></div>
+        <button class="btn btn-primary btn-block" onclick="login()">Log in</button>
+        <p class="auth-switch">Don't have an account? <a onclick="showView('register')">Sign up</a></p>
+      </div>
+    </section>
+
+    <!-- REGISTER -->
+    <section id="view-register" class="view">
+      <div style="max-width:400px;margin:20px auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:30px;box-shadow:var(--shadow);">
+        <h2 style="margin-top:0;">Create your account</h2>
+        <div id="register-alert"></div>
+        <div class="field"><label>Full name</label><input type="text" id="reg-name" /></div>
+        <div class="field"><label>Email</label><input type="email" id="reg-email" /></div>
+        <div class="field"><label>Password (min 6 chars)</label><input type="password" id="reg-password" /></div>
+        <button class="btn btn-primary btn-block" onclick="register()">Sign up</button>
+        <p class="auth-switch">Already have an account? <a onclick="showView('login')">Log in</a></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="container">Built for the CodeAlpha Full Stack Development internship — Simple E-commerce Store (Task 1) — Standalone Demo Version</div>
+</footer>
+
+<!-- Product detail modal -->
+<div class="modal-overlay" id="product-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="product-modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   ShopWave — Standalone single-file e-commerce demo
+   All data (products, users, cart, orders) is stored in the
+   browser's localStorage. No server or install required.
+   ========================================================= */
+
+const DB_KEY = "shopwave_db_v2";
+
+// Generates a simple offline product image (no internet needed) as an inline SVG data URI.
+function svgPlaceholder(label, bgColor, fgColor) {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+      <rect width="400" height="300" fill="${bgColor}"/>
+      <circle cx="200" cy="120" r="46" fill="${fgColor}" opacity="0.18"/>
+      <rect x="110" y="150" width="180" height="70" rx="10" fill="${fgColor}" opacity="0.14"/>
+      <text x="200" y="245" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="700"
+            text-anchor="middle" fill="${fgColor}">${label}</text>
+    </svg>`;
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
+function loadDB() {
+  const raw = localStorage.getItem(DB_KEY);
+  if (raw) return JSON.parse(raw);
+  const initial = {
+    products: [
+      { id: 1, name: "Wireless Headphones", description: "Over-ear Bluetooth headphones with noise cancellation and 30-hour battery life.", price: 59.99, image: svgPlaceholder("Headphones", "#FFD9CC", "#B5432B"), stock: 25, category: "Electronics" },
+      { id: 2, name: "Smart Watch", description: "Fitness tracking smartwatch with heart-rate monitor and sleep tracking.", price: 89.5, image: svgPlaceholder("Smart Watch", "#D9E8FF", "#2B57B5"), stock: 15, category: "Electronics" },
+      { id: 3, name: "Backpack", description: "Durable water-resistant backpack with padded laptop compartment.", price: 34.99, image: svgPlaceholder("Backpack", "#E4E0FF", "#5B3EB5"), stock: 40, category: "Accessories" },
+      { id: 4, name: "Ceramic Coffee Mug", description: "350ml ceramic mug, dishwasher and microwave safe.", price: 9.99, image: svgPlaceholder("Coffee Mug", "#FFE9B3", "#B5811C"), stock: 100, category: "Home" },
+      { id: 5, name: "Running Shoes", description: "Lightweight breathable running shoes with cushioned sole.", price: 49.0, image: svgPlaceholder("Running Shoes", "#D6F5E1", "#1F8F5C"), stock: 30, category: "Footwear" },
+      { id: 6, name: "Desk Lamp", description: "LED desk lamp with adjustable brightness and USB charging port.", price: 22.5, image: svgPlaceholder("Desk Lamp", "#FFE0EC", "#B5205A"), stock: 20, category: "Home" },
+    ],
+    users: [],       // { id, name, email, password }  (demo only — plain text, NOT for production)
+    carts: {},        // { userId: [{ productId, quantity }] }
+    orders: {},        // { userId: [{ id, items, total, address, status, date }] }
+    session: null,       // logged-in user id
+    nextIds: { user: 1, order: 1 },
+  };
+  saveDB(initial);
+  return initial;
+}
+
+function saveDB(db) { localStorage.setItem(DB_KEY, JSON.stringify(db)); }
+
+let db = loadDB();
+
+function currentUser() {
+  if (!db.session) return null;
+  return db.users.find(u => u.id === db.session) || null;
+}
+
+function money(n) { return "$" + Number(n).toFixed(2); }
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function showAlert(mountId, message, type) {
+  const el = document.getElementById(mountId);
+  el.innerHTML = `<div class="alert alert-${type || 'error'}">${escapeHtml(message)}</div>`;
+  setTimeout(() => { if (el) el.innerHTML = ""; }, 4000);
+}
+
+/* ---------------- Navigation ---------------- */
+function showView(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  const target = document.getElementById("view-" + name);
+  if (target) target.classList.add("active");
+  window.scrollTo(0, 0);
+  renderNav();
+  if (name === "home") renderProducts();
+  if (name === "cart") renderCart();
+  if (name === "orders") renderOrders();
+}
+
+function renderNav() {
+  const mount = document.getElementById("nav-links");
+  const user = currentUser();
+  if (user) {
+    const cart = db.carts[user.id] || [];
+    const count = cart.reduce((s, i) => s + i.quantity, 0);
+    mount.innerHTML = `
+      <a onclick="showView('home')">Products</a>
+      <a onclick="showView('cart')">Cart<span class="cart-badge">${count}</span></a>
+      <a onclick="showView('orders')">My Orders</a>
+      <span style="color:var(--ink-soft)">Hi, ${escapeHtml(user.name.split(' ')[0])}</span>
+      <a class="btn btn-outline" onclick="logout()">Log out</a>
+    `;
+  } else {
+    mount.innerHTML = `
+      <a onclick="showView('home')">Products</a>
+      <a onclick="showView('login')">Log in</a>
+      <a class="btn btn-primary" onclick="showView('register')">Sign up</a>
+    `;
+  }
+}
+
+/* ---------------- Auth ---------------- */
+function register() {
+  const name = document.getElementById("reg-name").value.trim();
+  const email = document.getElementById("reg-email").value.trim().toLowerCase();
+  const password = document.getElementById("reg-password").value;
+
+  if (!name || !email || !password) return showAlert("register-alert", "All fields are required.");
+  if (password.length < 6) return showAlert("register-alert", "Password must be at least 6 characters.");
+  if (db.users.find(u => u.email === email)) return showAlert("register-alert", "An account with this email already exists.");
+
+  const user = { id: db.nextIds.user++, name, email, password };
+  db.users.push(user);
+  db.carts[user.id] = [];
+  db.orders[user.id] = [];
+  db.session = user.id;
+  saveDB(db);
+  showView('home');
+}
+
+function login() {
+  const email = document.getElementById("login-email").value.trim().toLowerCase();
+  const password = document.getElementById("login-password").value;
+  const user = db.users.find(u => u.email === email && u.password === password);
+  if (!user) return showAlert("login-alert", "Invalid email or password.");
+  db.session = user.id;
+  saveDB(db);
+  showView('home');
+}
+
+function logout() {
+  db.session = null;
+  saveDB(db);
+  showView('home');
+}
+
+/* ---------------- Products ---------------- */
+function populateCategories() {
+  const select = document.getElementById("category-select");
+  const categories = [...new Set(db.products.map(p => p.category).filter(Boolean))];
+  select.innerHTML = `<option value="">All categories</option>` +
+    categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+}
+
+function renderProducts() {
+  const grid = document.getElementById("product-grid");
+  const search = document.getElementById("search-input").value.trim().toLowerCase();
+  const category = document.getElementById("category-select").value;
+
+  let list = db.products.filter(p => {
+    const matchesSearch = !search || p.name.toLowerCase().includes(search) || p.description.toLowerCase().includes(search);
+    const matchesCategory = !category || p.category === category;
+    return matchesSearch && matchesCategory;
+  });
+
+  if (list.length === 0) {
+    grid.innerHTML = `<div class="empty-state">No products match your search.</div>`;
+    return;
+  }
+
+  grid.innerHTML = list.map(p => `
+    <a class="product-card" onclick="openProduct(${p.id})">
+      <img src="${p.image}" alt="${escapeHtml(p.name)}" />
+      <div class="product-card-body">
+        <span class="category-tag">${escapeHtml(p.category || '')}</span>
+        <h3>${escapeHtml(p.name)}</h3>
+        <span class="price">${money(p.price)}</span>
+        ${p.stock <= 5 ? `<span class="stock-low">Only ${p.stock} left</span>` : ""}
+      </div>
+    </a>
+  `).join("");
+}
+
+function openProduct(id) {
+  const p = db.products.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById("product-modal-body").innerHTML = `
+    <img class="pd-img" src="${p.image}" alt="${escapeHtml(p.name)}" />
+    <span class="category-tag">${escapeHtml(p.category || '')}</span>
+    <h2>${escapeHtml(p.name)}</h2>
+    <div class="pd-price">${money(p.price)}</div>
+    <p class="pd-desc">${escapeHtml(p.description)}</p>
+    <p style="color:var(--ink-soft);font-size:13px;">
+      ${p.stock > 0 ? p.stock + " in stock" : '<span style="color:var(--danger)">Out of stock</span>'}
+    </p>
+    <div class="qty-row">
+      <label style="font-weight:600;font-size:13px;">Quantity</label>
+      <input type="number" id="modal-qty" value="1" min="1" max="${p.stock}" ${p.stock === 0 ? "disabled" : ""} />
+    </div>
+    <div id="modal-alert"></div>
+    <button class="btn btn-primary btn-block" ${p.stock === 0 ? "disabled" : ""} onclick="addToCart(${p.id})">Add to cart</button>
+  `;
+  document.getElementById("product-modal").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("product-modal").classList.remove("open");
+}
+
+function addToCart(productId) {
+  const user = currentUser();
+  if (!user) {
+    closeModal();
+    showView('login');
+    return;
+  }
+  const p = db.products.find(x => x.id === productId);
+  const qty = parseInt(document.getElementById("modal-qty").value, 10) || 1;
+  if (qty < 1) return showAlert("modal-alert", "Quantity must be at least 1.");
+  if (qty > p.stock) return showAlert("modal-alert", `Only ${p.stock} in stock.`);
+
+  const cart = db.carts[user.id] || (db.carts[user.id] = []);
+  const existing = cart.find(i => i.productId === productId);
+  if (existing) existing.quantity += qty; else cart.push({ productId, quantity: qty });
+  saveDB(db);
+  showAlert("modal-alert", "Added to cart!", "success");
+  renderNav();
+}
+
+/* ---------------- Cart ---------------- */
+function renderCart() {
+  const user = currentUser();
+  if (!user) { showView('login'); return; }
+
+  const cartMount = document.getElementById("cart-mount");
+  const checkoutMount = document.getElementById("checkout-mount");
+  const cart = db.carts[user.id] || [];
+
+  if (cart.length === 0) {
+    cartMount.innerHTML = `<div class="empty-state">Your cart is empty. <a onclick="showView('home')">Browse products</a></div>`;
+    checkoutMount.style.display = "none";
+    return;
+  }
+
+  let total = 0;
+  cartMount.innerHTML = cart.map(item => {
+    const p = db.products.find(x => x.id === item.productId);
+    const lineTotal = p.price * item.quantity;
+    total += lineTotal;
+    return `
+      <div class="cart-item">
+        <img src="${p.image}" alt="${escapeHtml(p.name)}" />
+        <div class="info">
+          <h4>${escapeHtml(p.name)}</h4>
+          <div class="unit-price">${money(p.price)} each</div>
+        </div>
+        <div class="qty-controls">
+          <button onclick="changeQty(${p.id}, -1)">−</button>
+          <span>${item.quantity}</span>
+          <button onclick="changeQty(${p.id}, 1)">+</button>
+        </div>
+        <div class="line-total">${money(lineTotal)}</div>
+        <button class="remove-btn" onclick="removeFromCart(${p.id})">Remove</button>
+      </div>
+    `;
+  }).join("");
+
+  document.getElementById("subtotal").textContent = money(total);
+  document.getElementById("total").textContent = money(total);
+  checkoutMount.style.display = "block";
+}
+
+function changeQty(productId, delta) {
+  const user = currentUser();
+  const cart = db.carts[user.id];
+  const item = cart.find(i => i.productId === productId);
+  const p = db.products.find(x => x.id === productId);
+  if (!item) return;
+  const next = item.quantity + delta;
+  if (next < 1) { removeFromCart(productId); return; }
+  if (next > p.stock) { showAlert("global-alert", `Only ${p.stock} in stock.`); return; }
+  item.quantity = next;
+  saveDB(db);
+  renderCart();
+  renderNav();
+}
+
+function removeFromCart(productId) {
+  const user = currentUser();
+  db.carts[user.id] = (db.carts[user.id] || []).filter(i => i.productId !== productId);
+  saveDB(db);
+  renderCart();
+  renderNav();
+}
+
+function checkout() {
+  const user = currentUser();
+  const cart = db.carts[user.id] || [];
+  const address = document.getElementById("address").value.trim();
+
+  if (cart.length === 0) return showAlert("global-alert", "Your cart is empty.");
+  if (!address) return showAlert("global-alert", "Please enter a shipping address.");
+
+  // Validate stock
+  for (const item of cart) {
+    const p = db.products.find(x => x.id === item.productId);
+    if (item.quantity > p.stock) return showAlert("global-alert", `Not enough stock for "${p.name}".`);
+  }
+
+  let total = 0;
+  const orderItems = cart.map(item => {
+    const p = db.products.find(x => x.id === item.productId);
+    p.stock -= item.quantity; // decrement stock
+    const lineTotal = p.price * item.quantity;
+    total += lineTotal;
+    return { productId: p.id, name: p.name, price: p.price, quantity: item.quantity };
+  });
+
+  const order = {
+    id: db.nextIds.order++,
+    items: orderItems,
+    total: Number(total.toFixed(2)),
+    address,
+    status: "pending",
+    date: new Date().toISOString(),
+  };
+
+  db.orders[user.id] = db.orders[user.id] || [];
+  db.orders[user.id].unshift(order);
+  db.carts[user.id] = [];
+  saveDB(db);
+
+  showAlert("global-alert", `Order #${order.id} placed! Total: ${money(order.total)}`, "success");
+  document.getElementById("address").value = "";
+  setTimeout(() => showView('orders'), 900);
+}
+
+/* ---------------- Orders ---------------- */
+function renderOrders() {
+  const user = currentUser();
+  if (!user) { showView('login'); return; }
+
+  const mount = document.getElementById("orders-mount");
+  const orders = db.orders[user.id] || [];
+
+  if (orders.length === 0) {
+    mount.innerHTML = `<div class="empty-state">No orders yet. <a onclick="showView('home')">Start shopping</a></div>`;
+    return;
+  }
+
+  mount.innerHTML = orders.map(o => `
+    <div class="order-card">
+      <div class="order-head">
+        <strong>Order #${o.id}</strong>
+        <span class="status-tag">${escapeHtml(o.status)}</span>
+      </div>
+      <div style="font-size:13px;color:var(--ink-soft);margin-bottom:8px;">
+        Placed ${new Date(o.date).toLocaleString()} · Shipping to: ${escapeHtml(o.address)}
+      </div>
+      ${o.items.map(i => `
+        <div class="item-line">
+          <span>${escapeHtml(i.name)} × ${i.quantity}</span>
+          <span>${money(i.price * i.quantity)}</span>
+        </div>
+      `).join("")}
+      <div class="item-line" style="font-weight:700;color:var(--ink);border-top:1px solid var(--line);margin-top:8px;padding-top:8px;">
+        <span>Total</span><span>${money(o.total)}</span>
+      </div>
+    </div>
+  `).join("");
+}
+
+/* ---------------- Init ---------------- */
+populateCategories();
+renderNav();
+renderProducts();
+</script>
+
+</body>
+</html>
